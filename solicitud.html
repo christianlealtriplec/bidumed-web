@@ -28,7 +28,7 @@ button.b[disabled]{opacity:.6;cursor:default}button.s{background:#fff;color:#082
 .cargando{color:#5B6A82;font-size:15px;padding:18px 0}
 
 form label{display:block;font-size:14px;color:#1B2433;margin:10px 0 0}form label.r::after{content:" *";color:#B42318}
-form input,form textarea{width:100%;box-sizing:border-box;font:inherit;font-size:15px;padding:9px 10px;border:1px solid #C9D4E6;border-radius:8px;margin-top:4px;background:#fff}
+form input,form textarea,form select{width:100%;box-sizing:border-box;font:inherit;font-size:15px;padding:9px 10px;border:1px solid #C9D4E6;border-radius:8px;margin-top:4px;background:#fff}
 form textarea{min-height:70px}.g{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}@media(max-width:600px){.g{grid-template-columns:1fr}}
 h2{color:#082791;font-size:16px;margin:22px 0 4px;border-top:1px solid #DCE4F2;padding-top:16px}
 .ej-dia{border:1px solid #DCE4F2;border-radius:10px;padding:10px 12px;margin:10px 0;background:#F8FAFE}.ej-cab{display:flex;justify-content:space-between;align-items:center}
@@ -57,6 +57,17 @@ h2{color:#082791;font-size:16px;margin:22px 0 4px;border-top:1px solid #DCE4F2;p
 <h2>Jornadas y horarios</h2>
 <p class="m">Una jornada por cada fecha. En cada fecha puede indicar varias franjas (por ejemplo, de 10:00 a 13:00 y de 15:00 a 20:00). Si una franja termina después de medianoche, indique la hora de fin real: se entiende que acaba al día siguiente.</p>
 <div id="jor"></div>
+<h2>Datos de facturación</h2>
+<p class="m">Datos para emitir la factura. Si ya es cliente de BIDUMED, basta con su NIF/CIF: usaremos los datos de facturación que tenemos guardados.</p>
+<div class="g"><label class="chk"><input type="radio" name="f_modo" value="nuevo"> <span>Es la primera vez que contratamos con BIDUMED</span></label><label class="chk"><input type="radio" name="f_modo" value="existente"> <span>Ya somos clientes de BIDUMED</span></label></div>
+<div id="fExist" style="display:none"><div class="g"><label class="r">NIF/CIF registrado<input name="f_nif_e" maxlength="20" autocomplete="off"></label></div></div>
+<div id="fNuevo" style="display:none"><div class="g"><label class="r">Tipo de cliente<select name="f_tipo"><option>EMPRESA O ENTIDAD</option><option>PARTICULAR</option><option>ADMINISTRACIÓN PÚBLICA</option></select></label>
+<label class="r">Nombre o razón social<input name="f_razon" maxlength="150"></label><label class="r">NIF/CIF<input name="f_nif" maxlength="20"></label>
+<label class="r">Dirección fiscal<input name="f_direccion" maxlength="200"></label><label class="r">Código postal<input name="f_cp" maxlength="10"></label>
+<label class="r">Municipio<input name="f_municipio" maxlength="80"></label><label class="r">Provincia<input name="f_provincia" maxlength="80"></label><label class="r">País<input name="f_pais" maxlength="60" value="España"></label></div>
+<div id="fAdm" style="display:none"><p class="m">Para administraciones públicas (facturación electrónica):</p><div class="g"><label>Oficina contable (código DIR3)<input name="f_dir3oc" maxlength="20"></label><label>Órgano gestor (código DIR3)<input name="f_dir3og" maxlength="20"></label>
+<label>Unidad tramitadora (código DIR3)<input name="f_dir3ut" maxlength="20"></label><label>Referencia de expediente o contrato<input name="f_expediente" maxlength="150"></label></div>
+<label>Otros datos administrativos que solicite el organismo<textarea name="f_otros" maxlength="500"></textarea></label></div></div>
 <h2>Información adicional</h2>
 <label>Descripción del evento<textarea name="descripcion" maxlength="2000"></textarea></label>
 <label>Observaciones o información relevante<textarea name="observaciones" maxlength="2000"></textarea></label>
@@ -150,13 +161,28 @@ function EditorJornadas(el, opc) {
   var ed = EditorJornadas(document.getElementById('jor'), { desdeHoy: true });
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function datos() { var d = {}; ['cliente', 'cif', 'responsable', 'telefono', 'correo', 'evento', 'lugar', 'direccion', 'municipio', 'asistentes', 'descripcion', 'observaciones', 'web'].forEach(function (k) { d[k] = fs.elements[k].value.trim(); });
-    d.privacidad = fs.elements.privacidad.checked; d.jornadas = ed.valor(); d.ms = Date.now() - T0; return d; }
+    d.privacidad = fs.elements.privacidad.checked; d.jornadas = ed.valor(); d.ms = Date.now() - T0; d.facturacion = fact(); return d; }
+  /* Datos de facturación: solo se envían; nunca se muestran datos guardados de un cliente */
+  var FC = ['tipo', 'razon', 'nif', 'direccion', 'cp', 'municipio', 'provincia', 'pais', 'dir3oc', 'dir3og', 'dir3ut', 'expediente', 'otros'];
+  function fmodo() { var r = fs.querySelector('input[name="f_modo"]:checked'); return r ? r.value : ''; }
+  function fact() { var m = fmodo(), f = { modo: m };
+    if (m === 'existente') f.nif = fs.elements.f_nif_e.value.trim();
+    if (m === 'nuevo') FC.forEach(function (k) { f[k] = fs.elements['f_' + k].value.trim(); });
+    return f; }
+  function fVer() { var m = fmodo(); document.getElementById('fExist').style.display = m === 'existente' ? '' : 'none'; document.getElementById('fNuevo').style.display = m === 'nuevo' ? '' : 'none';
+    document.getElementById('fAdm').style.display = fs.elements.f_tipo.value === 'ADMINISTRACIÓN PÚBLICA' ? '' : 'none'; }
+  Array.prototype.slice.call(fs.querySelectorAll('input[name="f_modo"]')).forEach(function (r) { r.onchange = fVer; }); fs.elements.f_tipo.onchange = fVer;
   function errores(d, v) {
     var e = [], ob = { cliente: 'el nombre de la organización', responsable: 'la persona responsable', telefono: 'el teléfono', correo: 'el correo electrónico', evento: 'el nombre del evento', municipio: 'el municipio' };
     Object.keys(ob).forEach(function (k) { if (!d[k]) e.push('Falta ' + ob[k] + '.'); });
     if (d.correo && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.correo)) e.push('Correo electrónico no válido.');
     if (d.telefono && !/^\+?\d{9,15}$/.test(d.telefono.replace(/[\s.-]/g, ''))) e.push('Teléfono no válido (9 a 15 cifras).');
     if (d.asistentes && !/^\d+$/.test(d.asistentes)) e.push('Indique el número de asistentes en cifras.');
+    var f = d.facturacion, nifOk = function (n) { n = String(n || '').toUpperCase().replace(/[\s.\-\/]/g, ''); return /^[A-Z0-9]{5,20}$/.test(n) && /\d/.test(n); };
+    if (!f.modo) e.push('Indique en «Datos de facturación» si ya son clientes o es la primera vez.');
+    else if (!nifOk(f.nif)) e.push('Indique un NIF/CIF válido en «Datos de facturación».');
+    if (f.modo === 'nuevo') { var fo = { razon: 'el nombre o razón social', direccion: 'la dirección fiscal', cp: 'el código postal', municipio: 'el municipio de facturación', provincia: 'la provincia', pais: 'el país' };
+      Object.keys(fo).forEach(function (k) { if (!f[k]) e.push('Falta ' + fo[k] + ' (datos de facturación).'); }); }
     if (!d.privacidad) e.push('Debe aceptar el tratamiento de sus datos.');
     return e.concat(v.errores);
   }
@@ -169,7 +195,8 @@ function EditorJornadas(el, opc) {
   function resumen(d, v) {
     var nodos = Array.prototype.slice.call(x.childNodes);
     x.innerHTML = '<h1>Revise su solicitud</h1><table class="d"><tr><td>Organización</td><td>' + esc(d.cliente) + '</td></tr><tr><td>Evento</td><td>' + esc(d.evento) + '</td></tr>' +
-      '<tr><td>Lugar</td><td>' + esc([d.lugar, d.municipio].filter(Boolean).join(', ')) + '</td></tr><tr><td>Contacto</td><td>' + esc(d.responsable) + ' · ' + esc(d.telefono) + '<br>' + esc(d.correo) + '</td></tr></table>' +
+      '<tr><td>Lugar</td><td>' + esc([d.lugar, d.municipio].filter(Boolean).join(', ')) + '</td></tr><tr><td>Contacto</td><td>' + esc(d.responsable) + ' · ' + esc(d.telefono) + '<br>' + esc(d.correo) + '</td></tr>' +
+      '<tr><td>Facturación</td><td>' + (d.facturacion.modo === 'existente' ? 'Cliente registrado · NIF/CIF ' + esc(d.facturacion.nif) : esc(d.facturacion.razon) + ' · ' + esc(d.facturacion.nif) + '<br>' + esc([d.facturacion.direccion, d.facturacion.cp + ' ' + d.facturacion.municipio, d.facturacion.provincia, d.facturacion.pais].join(', '))) + '</td></tr></table>' +
       '<h2 style="border:0;padding:0">Jornadas solicitadas</h2>' + v.html +
       '<p class="m">Se enviará como <b>una sola solicitud</b>. Enviarla no supone la contratación: le responderemos con la propuesta.</p>' +
       '<button class="b" id="env" type="button">ENVIAR SOLICITUD</button><button class="b s" id="mod" type="button">Modificar</button><div id="er2"></div>';
